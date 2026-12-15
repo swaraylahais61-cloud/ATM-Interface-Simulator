@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import { CHAPTERS } from '../app/chapters.js';
+import { uiStrings } from '../core/i18n-ui.js';
 
-export default function Tour({ index, onIndex, rig, onFinish }) {
-  const ch = CHAPTERS[index];
+export default function Tour({ chapters, lang, index, onIndex, rig, onFinish }) {
+  const ch = chapters[index];
+  const ui = uiStrings(lang).tour;
 
   // Play the chapter in 3D: frame the camera, set the screen, run the demo.
   useEffect(() => {
-    if (!rig) return;
+    if (!rig || !ch) return;
     let live = true;
     rig.reset();
     rig.hideCard();
@@ -23,11 +24,11 @@ export default function Tour({ index, onIndex, rig, onFinish }) {
   }, [rig, ch]);
 
   return (
-    <div className="chapter-card" key={ch.id}>
+    <div className="chapter-card" key={`${ch.id}-${lang}`}>
       <div className="chapter-meta">
         <span className="kicker">{ch.kicker}</span>
         <span className="count">
-          {index + 1} / {CHAPTERS.length}
+          {index + 1} / {chapters.length}
         </span>
       </div>
       <h1>{ch.title}</h1>
@@ -39,25 +40,25 @@ export default function Tour({ index, onIndex, rig, onFinish }) {
       </ul>
       <div className="chapter-nav">
         <button className="btn ghost" onClick={() => onIndex(index - 1)} disabled={index === 0}>
-          Back
+          {ui.back}
         </button>
         <div className="dots" aria-hidden="true">
-          {CHAPTERS.map((c, i) => (
+          {chapters.map((c, i) => (
             <span key={c.id} className={i === index ? 'dot on' : i < index ? 'dot seen' : 'dot'} />
           ))}
         </div>
         {ch.cta ? (
           <div className="cta">
             <button className="btn ghost" onClick={() => onFinish('attack')}>
-              Attack lab
+              {ui.attackLab}
             </button>
             <button className="btn primary" onClick={() => onFinish('use')}>
-              Use the ATM
+              {ui.useAtm}
             </button>
           </div>
         ) : (
           <button className="btn primary" onClick={() => onIndex(index + 1)}>
-            Next
+            {ui.next}
           </button>
         )}
       </div>
@@ -65,13 +66,15 @@ export default function Tour({ index, onIndex, rig, onFinish }) {
   );
 }
 
-export function ChapterList({ index, onIndex, onSkip }) {
+export function ChapterList({ chapters, lang, index, onIndex, onSkip }) {
+  const ui = uiStrings(lang).tour;
+
   return (
     <div className="chapter-list">
-      <h2>Walkthrough</h2>
-      <p className="muted">Each stop frames one layer of defence on the machine. Use the arrow keys to move between them.</p>
+      <h2>{ui.title}</h2>
+      <p className="muted">{ui.subtitle}</p>
       <ol>
-        {CHAPTERS.map((c, i) => (
+        {chapters.map((c, i) => (
           <li key={c.id}>
             <button className={i === index ? 'chapter-link active' : 'chapter-link'} onClick={() => onIndex(i)}>
               <span className="num">{String(i + 1).padStart(2, '0')}</span>
@@ -84,7 +87,7 @@ export function ChapterList({ index, onIndex, onSkip }) {
         ))}
       </ol>
       <button className="btn primary block" onClick={onSkip}>
-        Skip to the simulator
+        {ui.skip}
       </button>
     </div>
   );

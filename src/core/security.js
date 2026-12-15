@@ -100,8 +100,10 @@ export function generateCardKey() {
   return subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 
-export function cryptogramInput({ pan, amountCents, atc, un }) {
-  return `${pan.replace(/\D/g, '')}|${amountCents}|${atc}|${un}`;
+export function cryptogramInput({ pan, amountCents, atc, un, currency, txType }) {
+  const base = `${pan.replace(/\D/g, '')}|${amountCents}|${atc}|${un}`;
+  if (!currency && !txType) return base;
+  return `${base}|${currency || 'USD'}${txType ? `|${txType}` : ''}`;
 }
 
 // Simplified ARQC: HMAC-SHA256 over PAN, amount, transaction counter and the terminal's

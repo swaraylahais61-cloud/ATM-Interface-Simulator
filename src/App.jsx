@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHAPTERS } from './app/chapters.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getChapters } from './app/chapters.js';
 import { useAtm } from './app/useAtm.js';
 import { useLatest } from './app/useLatest.js';
+import AccessibilityMenu from './components/AccessibilityMenu.jsx';
 import AttackLab from './components/AttackLab.jsx';
 import Inspector from './components/Inspector.jsx';
 import Journal from './components/Journal.jsx';
+import MobileBankingModal from './components/MobileBankingModal.jsx';
 import Operator from './components/Operator.jsx';
+import ReceiptModal from './components/ReceiptModal.jsx';
 import Stage from './components/Stage.jsx';
 import TopBar from './components/TopBar.jsx';
 import Tour, { ChapterList } from './components/Tour.jsx';
+import { uiStrings } from './core/i18n-ui.js';
+import { S } from './core/machine.js';
 import { createBridge } from './scene/bridge.js';
 import { createRig } from './scene/rig.js';
 
@@ -22,6 +27,7 @@ export default function App() {
   const [chapter, setChapter] = useState(0);
   const [autoCamera, setAutoCamera] = useState(true);
   const [panel, setPanel] = useState('atm');
+  const [a11yOpen, setA11yOpen] = useState(false);
 
   useEffect(() => {
     const bridge = createBridge(iframeRef.current);
@@ -50,10 +56,17 @@ export default function App() {
     homeShot: mode === 'attack' ? 'attack' : 'operate',
   });
 
+  const lang = atm.state.lang;
+  const currency = atm.state.currency;
+  const ui = useMemo(() => uiStrings(lang), [lang]);
+  const chapters = useMemo(() => getChapters(lang, currency), [lang, currency]);
+  const modalOpen = Boolean(atm.activeReceipt || atm.mobileOpen || a11yOpen);
+
   const handleKey = useCallback(
     (key) => {
+      if (modalOpen) return;
       if (mode === 'tour') {
-        if (key === 'ArrowRight') setChapter((c) => Math.min(c + 1, CHAPTERS.length - 1));
+        if (key === 'ArrowRight') setChapter((c) => Math.min(c + 1, chapters.length - 1));
         if (key === 'ArrowLeft') setChapter((c) => Math.max(c - 1, 0));
         return;
       }
@@ -61,7 +74,7 @@ export default function App() {
       else if (KEYMAP[key]) atm.pressKey(KEYMAP[key]);
       else if (FKEYS[key]) atm.pressSlot(FKEYS[key]);
     },
-    [mode, atm],
+    [mode, modalOpen, atm, chapters.length],
   );
 
   // Keyboard input from the page, and from the scene when the iframe has focus.
@@ -77,8 +90,7 @@ export default function App() {
   }, [keyRef]);
 
   // Clicking the 3D scene moves keyboard focus into the iframe, where key presses can't reach
-  // the app. Hand focus back once the click has finished (doing it mid-click makes Spline drop
-  // the click) so typing on the keyboard keeps working.
+  // the app. Hand focus back once the click has finished so typing on the keyboard keeps working.
   useEffect(() => {
     if (mode === 'tour') return;
     const onBlur = () =>
@@ -108,13 +120,64 @@ export default function App() {
     setPanel(next === 'attack' ? 'attack' : 'atm');
   };
 
+  const a11yActive = Boolean(
+    atm.prefs.accessibleMode ||
+      atm.prefs.highContrast ||
+      atm.prefs.largeText ||
+      atm.prefs.reducedMotion ||
+      atm.prefs.keyboardMode ||
+      atm.prefs.privacyMode ||
+      atm.prefs.voiceEnabled,
+  );
+  const appClasses = [
+    'app',
+    atm.prefs.accessibleMode ? 'a11y-mode' : '',
+    atm.prefs.highContrast ? 'high-contrast' : '',
+    atm.prefs.largeText ? 'large-text' : '',
+    atm.prefs.reducedMotion ? 'reduced-motion' : '',
+    atm.prefs.keyboardMode ? 'keyboard-mode' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className="app">
-      <TopBar mode={mode} onMode={switchMode} />
-      <main className="layout">
-        <Stage iframeRef={iframeRef} status={scene.status} mode={mode} autoCamera={autoCamera} onAutoCamera={setAutoCamera}>
+    <div className={appClasses}>
+      <a
+        href="#atm-terminal"
+        className="skip-link no-print"
+        onClick={() => {
+          if (mode === 'tour') switchMode('use');
+        }}
+      >
+        {ui.phase5.skipToAtm}
+      </a>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {atm.srAnnouncement}
+      </div>
+      <TopBar
+        mode={mode}
+        onMode={switchMode}
+        lang={lang}
+        onLang={atm.setLanguage}
+        currency={currency}
+        onCurrency={atm.setCurrency}
+        currencyLocked={atm.currencyLocked}
+        a11yActive={a11yActive}
+        onOpenA11y={() => setA11yOpen(true)}
+      />
+      <main className="layout no-print">
+        <Stage
+          iframeRef={iframeRef}
+          status={scene.status}
+          mode={mode}
+          lang={lang}
+          autoCamera={autoCamera}
+          onAutoCamera={setAutoCamera}
+        >
           {mode === 'tour' && (
             <Tour
+              chapters={chapters}
+              lang={lang}
               index={chapter}
               onIndex={setChapter}
               rig={ready ? scene.rig : null}
@@ -123,9 +186,9 @@ export default function App() {
           )}
         </Stage>
 
-        <aside className="sidebar" aria-label="Control panel">
+        <aside className="sidebar" aria-label={ui.tabs.controlPanelAria}>
           {mode === 'tour' ? (
-            <ChapterList index={chapter} onIndex={setChapter} onSkip={() => switchMode('use')} />
+            <ChapterList chapters={chapters} lang={lang} index={chapter} onIndex={setChapter} onSkip={() => switchMode('use')} />
           ) : (
             <>
               <div className="tabs" role="tablist">
@@ -137,21 +200,51 @@ export default function App() {
                     className={panel === id ? 'tab active' : 'tab'}
                     onClick={() => setPanel(id)}
                   >
-                    {{ atm: 'ATM', attack: 'Attack lab', security: 'Security', journal: 'Journal' }[id]}
+                    {ui.tabs[id]}
                     {id === 'security' && atm.trace.length > 0 && <span className="badge">{atm.trace.length}</span>}
                   </button>
                 ))}
               </div>
-              <div className="panel-body">
-                {panel === 'atm' && <Operator atm={atm} />}
+              <div className="panel-body" role="tabpanel">
+                {panel === 'atm' && <Operator atm={atm} onOpenA11y={() => setA11yOpen(true)} />}
                 {panel === 'attack' && <AttackLab atm={atm} />}
-                {panel === 'security' && <Inspector trace={atm.trace} onClear={atm.clearTrace} />}
+                {panel === 'security' && <Inspector trace={atm.trace} lang={lang} onClear={atm.clearTrace} />}
                 {panel === 'journal' && <Journal atm={atm} />}
               </div>
             </>
           )}
         </aside>
       </main>
+
+      <ReceiptModal receipt={atm.activeReceipt} lang={lang} onClose={atm.closeReceipt} />
+
+      <MobileBankingModal
+        open={atm.mobileOpen}
+        lang={lang}
+        activeChallenge={atm.state.screen === S.CARDLESS_QR ? atm.state.data : null}
+        lastCardlessResult={atm.lastCardlessResult}
+        onInspect={atm.inspectCardlessToken}
+        onApprove={atm.approveCardlessToken}
+        onDecline={atm.declineCardlessToken}
+        onAnnounce={atm.announceEvent}
+        onClose={() => atm.setMobileOpen(false)}
+      />
+
+      <AccessibilityMenu
+        open={a11yOpen}
+        lang={lang}
+        onSetLanguage={atm.setLanguage}
+        prefs={atm.prefs}
+        speechState={atm.speechState}
+        voiceInfo={atm.voiceInfo}
+        onUpdatePrefs={atm.updatePrefs}
+        onRepeatPrompt={atm.speakCurrentPrompt}
+        onPauseVoice={atm.pauseVoice}
+        onResumeVoice={atm.resumeVoice}
+        onStopVoice={atm.stopVoice}
+        onResetDemoData={atm.resetDemoData}
+        onClose={() => setA11yOpen(false)}
+      />
     </div>
   );
 }

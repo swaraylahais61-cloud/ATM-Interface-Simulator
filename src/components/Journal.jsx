@@ -1,8 +1,14 @@
 import { useState } from 'react';
+import { uiStrings } from '../core/i18n-ui.js';
+import { IconReceipt } from './Icons.jsx';
 
 export default function Journal({ atm }) {
   const [result, setResult] = useState(null);
+  const allUi = uiStrings(atm.state.lang);
+  const ui = allUi.journal;
+  const receiptUi = allUi.receipt;
   const entries = [...atm.journal].reverse();
+  const receiptRefs = new Set((atm.receipts || []).map((r) => r.ref));
 
   const verify = async () => setResult(await atm.verifyJournal());
   const tamper = async () => {
@@ -14,21 +20,21 @@ export default function Journal({ atm }) {
     <div className="journal">
       <div className="panel-head">
         <div>
-          <h2>Electronic journal</h2>
-          <p className="muted">Append-only, each entry chained to the previous one by SHA-256.</p>
+          <h2>{ui.title}</h2>
+          <p className="muted">{ui.subtitle}</p>
         </div>
       </div>
       <div className="journal-actions">
         <button className="btn primary small" onClick={verify}>
-          Verify chain
+          {ui.verify}
         </button>
         <button className="btn ghost small" onClick={tamper} disabled={atm.journal.length < 2}>
-          Edit an entry (insider)
+          {ui.tamper}
         </button>
       </div>
       {result && (
         <p className={result.ok ? 'verdict ok' : 'verdict bad'} role="status">
-          {result.ok ? `All ${atm.journal.length} links verified.` : `Chain broken at entry #${result.brokenAt}: the edit is evident.`}
+          {result.ok ? ui.verifiedAll(atm.journal.length) : ui.brokenAt(result.brokenAt)}
         </p>
       )}
       <ol className="entries">
@@ -40,6 +46,18 @@ export default function Journal({ atm }) {
               <time>{new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
             </div>
             {e.detail && <div className="entry-detail">{e.detail}</div>}
+            {e.receiptRef && receiptRefs.has(e.receiptRef) && (
+              <div className="entry-actions">
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() => atm.openReceiptByRef(e.receiptRef)}
+                >
+                  <IconReceipt size={13} />
+                  <span>{receiptUi.viewReceiptBtn}</span>
+                </button>
+              </div>
+            )}
             <code className="hash" title={e.hash}>
               {e.hash.slice(0, 20)}… ← {e.prev.slice(0, 8)}
             </code>

@@ -6,8 +6,8 @@ const digestOf = (prev, e) => sha256Hex(`${prev}|${e.seq}|${e.at}|${e.kind}|${e.
 
 // Electronic journal with a SHA-256 hash chain: every entry commits to the one before it,
 // so editing or deleting any past entry breaks every hash after it.
-export function createJournal() {
-  let entries = [];
+export function createJournal(initialEntries = []) {
+  let entries = Array.isArray(initialEntries) ? initialEntries.map((e) => ({ ...e })) : [];
   let tail = Promise.resolve();
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn(entries));
@@ -20,10 +20,17 @@ export function createJournal() {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    append(kind, detail = '') {
+    append(kind, detail = '', meta = {}) {
       tail = tail.then(async () => {
         const prev = entries.length ? entries[entries.length - 1].hash : GENESIS;
-        const entry = { seq: entries.length + 1, at: new Date().toISOString(), kind, detail, prev };
+        const entry = {
+          seq: entries.length + 1,
+          at: new Date().toISOString(),
+          kind,
+          detail,
+          prev,
+          ...(meta?.receiptRef ? { receiptRef: meta.receiptRef } : {}),
+        };
         entry.hash = await digestOf(prev, entry);
         entries = [...entries, entry];
         emit();

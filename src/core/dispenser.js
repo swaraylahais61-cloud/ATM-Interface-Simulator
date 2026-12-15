@@ -1,19 +1,40 @@
 // Cash dispenser planning: pick notes from the cassettes so the customer gets the fewest notes
-// the inventory allows. Bounded knapsack over $10 units, small enough to solve exactly.
+// the inventory allows. Bounded knapsack scaled by the GCD of cassette denominations so any
+// currency (USD $10, JPY ¥1,000, IDR Rp 50.000, etc.) solves exactly and quickly.
+
+import { DEFAULT_CURRENCY } from './currencies.js';
+import { formatDenomination } from './money.js';
 
 export const DEFAULT_CASSETTES = { 100: 20, 50: 40, 20: 80, 10: 60 };
 
-export function planDispense(amountDollars, cassettes = DEFAULT_CASSETTES) {
-  if (!Number.isInteger(amountDollars) || amountDollars <= 0 || amountDollars % 10 !== 0) return null;
-  const target = amountDollars / 10;
-  const denoms = Object.keys(cassettes).map(Number).sort((a, b) => b - a);
+function gcd(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y) {
+    [x, y] = [y, x % y];
+  }
+  return x || 1;
+}
 
-  // best[u] = { count, notes } for the cheapest way found to make u * $10
+export function planDispense(amountMajor, cassettes = DEFAULT_CASSETTES) {
+  if (!Number.isInteger(amountMajor) || amountMajor <= 0) return null;
+  const denoms = Object.keys(cassettes)
+    .map(Number)
+    .filter((d) => Number.isInteger(d) && d > 0)
+    .sort((a, b) => b - a);
+  if (!denoms.length) return null;
+
+  const baseUnit = denoms.reduce((acc, d) => gcd(acc, d));
+  if (amountMajor % baseUnit !== 0) return null;
+
+  const target = amountMajor / baseUnit;
+
+  // best[u] = { count, notes } for the fewest notes found to make u * baseUnit
   let best = new Array(target + 1).fill(null);
   best[0] = { count: 0, notes: {} };
   for (const d of denoms) {
-    const unit = d / 10;
-    const available = cassettes[d];
+    const unit = d / baseUnit;
+    const available = cassettes[d] || 0;
     const next = best.slice();
     for (let u = 0; u <= target; u++) {
       if (!best[u]) continue;
@@ -36,9 +57,9 @@ export function takeNotes(cassettes, notes) {
   return out;
 }
 
-export function describeNotes(notes) {
+export function describeNotes(notes, currency = DEFAULT_CURRENCY) {
   return Object.entries(notes)
     .sort((a, b) => Number(b[0]) - Number(a[0]))
-    .map(([d, n]) => `${n} × $${d}`)
+    .map(([d, n]) => `${n} × ${formatDenomination(Number(d), currency)}`)
     .join(' + ');
 }

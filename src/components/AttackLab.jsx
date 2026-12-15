@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { uiStrings } from '../core/i18n-ui.js';
+import { INTERACTIVE, S } from '../core/machine.js';
 
 function Attack({ title, children, action }) {
   return (
@@ -14,6 +16,13 @@ function Attack({ title, children, action }) {
 
 export default function AttackLab({ atm }) {
   const [busy, setBusy] = useState(false);
+  const allUi = uiStrings(atm.state.lang);
+  const ui = allUi.attackLab;
+  const ui3 = allUi.attackLabPhase3;
+  const p6 = allUi.phase6;
+  const canTimeout = INTERACTIVE.has(atm.state.screen) && !atm.state.busy;
+  const canRetract = atm.state.screen === S.TAKE_CASH;
+  const canReadFail = atm.state.screen === S.IDLE && !atm.attack.skimmer;
   const run = (fn) => async () => {
     setBusy(true);
     try {
@@ -27,78 +36,133 @@ export default function AttackLab({ atm }) {
     <div className="attack-lab">
       <div className="panel-head">
         <div>
-          <h2>Attack lab</h2>
-          <p className="muted">Stage real-world ATM attacks and watch the defences respond. Results land in the Security tab.</p>
+          <h2>{ui.title}</h2>
+          <p className="muted">{ui.subtitle}</p>
         </div>
       </div>
 
       <Attack
-        title="Card skimmer"
+        title={ui.skimmerTitle}
         action={
           <label className="switch">
             <input type="checkbox" checked={atm.attack.skimmer} onChange={(e) => atm.setSkimmer(e.target.checked)} />
-            <span>{atm.attack.skimmer ? 'Attached' : 'Attach'}</span>
+            <span>{atm.attack.skimmer ? ui.skimmerOn : ui.skimmerOff}</span>
           </label>
         }
       >
-        Glue a fake bezel over the card slot. The anti-skimming sensor should take the ATM out of service.
+        {ui.skimmerBody}
       </Attack>
 
       <Attack
-        title="Pinhole camera"
+        title={ui.pinholeTitle}
         action={
           <label className="switch">
             <input type="checkbox" checked={atm.attack.pinhole} onChange={(e) => atm.setPinhole(e.target.checked)} />
-            <span>{atm.attack.pinhole ? 'Planted' : 'Plant'}</span>
+            <span>{atm.attack.pinhole ? ui.pinholeOn : ui.pinholeOff}</span>
           </label>
         }
       >
-        Hide a camera bar under the screen, aimed at the keypad. See why the privacy shield and the chip make this a weak attack.
+        {ui.pinholeBody}
       </Attack>
 
       <Attack
-        title="Brute-force the PIN"
+        title={ui.bruteForceTitle}
         action={
           <button className="btn danger small" disabled={busy || atm.attack.skimmer} onClick={run(atm.bruteForce)}>
-            Run
+            {ui.bruteForceRun}
           </button>
         }
       >
-        A stolen card, five common PINs. The bank should retain and block the card after three misses.
+        {ui.bruteForceBody}
       </Attack>
 
       <Attack
-        title="Replay a transaction"
+        title={ui.replayTitle}
         action={
           <button className="btn danger small" disabled={busy} onClick={run(atm.replayAttack)}>
-            Replay
+            {ui.replayRun}
           </button>
         }
       >
-        Resend the last captured authorisation, then try it with a bigger amount. Make a withdrawal first.
+        {ui.replayBody}
       </Attack>
 
       <Attack
-        title="Edit the journal"
+        title={ui.tamperTitle}
         action={
-          <button className="btn danger small" disabled={busy} onClick={run(async () => {
-            await atm.tamperJournal();
-            await atm.verifyJournal();
-          })}>
-            Tamper
+          <button
+            className="btn danger small"
+            disabled={busy}
+            onClick={run(async () => {
+              await atm.tamperJournal();
+              await atm.verifyJournal();
+            })}
+          >
+            {ui.tamperRun}
           </button>
         }
       >
-        Change a past journal entry the way an insider might, then verify the hash chain.
+        {ui.tamperBody}
       </Attack>
 
-      <div className="lab-reset">
-        <button className="btn ghost small" onClick={atm.unblockCard}>
-          Unblock test card
-        </button>
-        <button className="btn ghost small" onClick={atm.reset}>
-          Reset session
-        </button>
+      <Attack
+        title={ui3.timeoutTitle}
+        action={
+          <button
+            className="btn ghost small"
+            disabled={busy || !canTimeout}
+            onClick={atm.triggerInactivityTimeout}
+          >
+            {ui3.timeoutRun}
+          </button>
+        }
+      >
+        {ui3.timeoutBody}
+      </Attack>
+
+      <Attack
+        title={ui3.retractTitle}
+        action={
+          <button
+            className="btn danger small"
+            disabled={busy || !canRetract}
+            onClick={atm.retractCashNow}
+          >
+            {ui3.retractRun}
+          </button>
+        }
+      >
+        {ui3.retractBody}
+      </Attack>
+
+      <Attack
+        title={p6.simCardReadFailTitle}
+        action={
+          <button
+            className="btn ghost small"
+            disabled={busy || !canReadFail}
+            onClick={atm.simulateCardReadError}
+          >
+            {p6.simCardReadFailBtn}
+          </button>
+        }
+      >
+        {p6.simCardReadFailBody}
+      </Attack>
+
+      <div className="operator-recovery-box">
+        <div className="operator-recovery-head">
+          <strong>{p6.operatorRecoveryTitle}</strong>
+        </div>
+        <p>{p6.operatorRecoveryNote}</p>
+        <div className="lab-reset">
+          <button className="btn ghost small" onClick={atm.unblockCard}>
+            {ui.unblockCard}
+          </button>
+          <button className="btn ghost small" onClick={atm.reset}>
+            {ui.resetSession}
+          </button>
+        </div>
       </div>
     </div>
   );

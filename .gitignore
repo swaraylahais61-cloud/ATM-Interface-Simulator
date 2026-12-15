@@ -13,6 +13,9 @@ dist-ssr
 dist-electron
 dist-packager
 *.local
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*

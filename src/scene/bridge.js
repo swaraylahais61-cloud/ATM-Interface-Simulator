@@ -73,7 +73,8 @@ export function createBridge(iframe) {
     call: (method, ...args) => request({ op: 'call', method, args }),
     // Fire-and-forget object update; most per-frame writes don't need a reply.
     update: (name, props) => post({ op: 'call', id: 0, method: 'updateObject', args: [name, props] }),
-    tween: (name, to, ms = 600, ease = 'inOut') => request({ op: 'tween', name, to, ms, ease }, ms + 4000),
+    tween: (name, to, ms = 600, ease = 'inOut') =>
+      request({ op: 'tween', name, to, ms, ease }, ms + 4000).catch(() => {}),
     look: (position, target, ms = 1200, ease = 'inOut') =>
       request({ op: 'look', position, target, ms, ease }, ms + 4000).catch(() => {}),
     destroy() {
