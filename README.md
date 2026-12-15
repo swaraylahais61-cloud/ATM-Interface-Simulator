@@ -1,6 +1,6 @@
 # Secure ATM Simulator
 
-**Live demo: https://atm-interface-simulator.vercel.app**
+**Live demo: https://atm-interface-simulator.netlify.app**
 
 An interactive educational ATM simulator that demonstrates modern banking security, physical ATM hardware workflows, multilingual voice assistance, and universal accessibility around a real-time 3D cash machine built in [Spline](https://spline.design).
 
